@@ -3,6 +3,7 @@ package id.muse.multiaccount
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Context
+import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.Build
@@ -37,7 +38,7 @@ open class WebAccountActivity(private val slot: Int) : Activity() {
             setPadding(16, 16, 16, 16)
             setTextColor(Color.BLACK)
             gravity = Gravity.CENTER_VERTICAL
-            setOnClickListener { finish() }
+            setOnClickListener { returnToAccountList() }
         }
         root.addView(bar)
 
@@ -181,12 +182,22 @@ open class WebAccountActivity(private val slot: Int) : Activity() {
             .show()
     }
 
+    private fun returnToAccountList() {
+        // Re-open the account list if Android reclaimed its process while this
+        // account WebView was active. CLEAR_TOP avoids stacking duplicate lists.
+        val intent = Intent(this, MainActivity::class.java).apply {
+            addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        }
+        startActivity(intent)
+        finish()
+    }
+
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     @Deprecated("Deprecated in Android")
     override fun onBackPressed() {
         val web = accountWebView
-        if (web?.canGoBack() == true) web.goBack() else super.onBackPressed()
+        if (web?.canGoBack() == true) web.goBack() else returnToAccountList()
     }
 
     override fun onDestroy() {
