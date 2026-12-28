@@ -7,6 +7,8 @@ import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.view.Gravity
 import android.widget.*
 
@@ -21,10 +23,20 @@ class MainActivity : Activity() {
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
+    private fun isVpnActive(): Boolean {
+        val manager = getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager
+        val network = manager.activeNetwork ?: return false
+        val capabilities = manager.getNetworkCapabilities(network) ?: return false
+        return capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val prefs = getSharedPreferences("profiles", MODE_PRIVATE)
+        renderScreen()
+    }
 
+    private fun renderScreen() {
+        val prefs = getSharedPreferences("profiles", MODE_PRIVATE)
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(28), dp(20), dp(28))
@@ -46,10 +58,37 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
         }, LinearLayout.LayoutParams(-1, dp(42)))
 
+        val vpnActive = isVpnActive()
+        val connectionCard = TextView(this).apply {
+            text = if (vpnActive) {
+                "KONEKSI VPN AKTIF\nPastikan negara/server VPN sesuai pilihanmu sebelum login."
+            } else {
+                "VPN TIDAK TERDETEKSI\nJika akun membutuhkan VPN, aktifkan VPN dari aplikasi VPN di Android sebelum membuka akun."
+            }
+            textSize = 13f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            setPadding(dp(14), dp(14), dp(14), dp(14))
+            background = GradientDrawable().apply {
+                setColor(if (vpnActive) Color.rgb(24, 75, 63) else Color.rgb(75, 55, 35))
+                cornerRadius = dp(12).toFloat()
+            }
+            isClickable = true
+            setOnClickListener {
+                AlertDialog.Builder(this@MainActivity)
+                    .setTitle("Tentang koneksi akun")
+                    .setMessage("Aplikasi dapat mendeteksi apakah VPN Android sedang aktif, tetapi tidak dapat memilih negara/server VPN atau mengunci alamat IP. VPN dikelola oleh aplikasi VPN yang kamu gunakan. Aktifkan VPN yang benar sebelum login. Status VPN saja tidak menjamin fitur tertentu tersedia di Muse.")
+                    .setPositiveButton("Mengerti", null)
+                    .show()
+            }
+        }
+        val connectionParams = LinearLayout.LayoutParams(-1, -2)
+        connectionParams.bottomMargin = dp(16)
+        page.addView(connectionCard, connectionParams)
+
         val gap = dp(12)
         slots.forEachIndexed { i, item ->
             val label = prefs.getString("name_$i", item.first) ?: item.first
-
             val card = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
@@ -77,7 +116,7 @@ class MainActivity : Activity() {
                 setTextColor(Color.WHITE)
             })
             details.addView(TextView(this).apply {
-                text = "Ketuk untuk masuk dan login"
+                text = "Ketuk untuk membuka sesi terpisah"
                 textSize = 12f
                 setTextColor(Color.LTGRAY)
                 setPadding(0, dp(4), 0, 0)
@@ -100,17 +139,8 @@ class MainActivity : Activity() {
             page.addView(card, cardParams)
         }
 
-        val proxy = Button(this).apply {
-            text = "PENGATURAN PROXY"
-            textSize = 14f
-            setOnClickListener { showProxyDialog() }
-        }
-        val proxyParams = LinearLayout.LayoutParams(-1, dp(54))
-        proxyParams.topMargin = dp(8)
-        page.addView(proxy, proxyParams)
-
         page.addView(TextView(this).apply {
-            text = "Setiap slot menyimpan sesi login secara terpisah. Login dilakukan langsung melalui situs resmi Muse AI."
+            text = "Setiap akun menyimpan sesi login secara terpisah. Login dilakukan langsung melalui situs resmi Muse AI."
             textSize = 12f
             setTextColor(Color.LTGRAY)
             setPadding(dp(4), dp(18), dp(4), dp(4))
@@ -132,34 +162,7 @@ class MainActivity : Activity() {
                 getSharedPreferences("profiles", MODE_PRIVATE).edit()
                     .putString("name_$i", input.text.toString().ifBlank { "Akun ${i + 1}" })
                     .apply()
-                recreate()
+                renderScreen()
             }.setNegativeButton("Batal", null).show()
-    }
-
-    private fun showProxyDialog() {
-        val p = getSharedPreferences("proxy", MODE_PRIVATE)
-        val host = EditText(this).apply {
-            hint = "Host proxy (kosong = langsung)"
-            setText(p.getString("host", "") ?: "")
-        }
-        val port = EditText(this).apply {
-            hint = "Port"
-            inputType = 2
-            setText(p.getString("port", "") ?: "")
-        }
-        val box = LinearLayout(this).apply {
-            orientation = 1
-            setPadding(dp(24), dp(8), dp(24), dp(8))
-            addView(host)
-            addView(port)
-        }
-        AlertDialog.Builder(this).setTitle("Proxy HTTP/HTTPS")
-            .setMessage("Proxy diterapkan pada sesi WebView baru. Gunakan hanya server yang kamu percaya.")
-            .setView(box).setPositiveButton("Simpan") { _, _ ->
-                p.edit().putString("host", host.text.toString().trim())
-                    .putString("port", port.text.toString().trim()).apply()
-                Toast.makeText(this, "Pengaturan proxy disimpan", Toast.LENGTH_SHORT).show()
-            }.setNeutralButton("Hapus") { _, _ -> p.edit().clear().apply() }
-            .setNegativeButton("Batal", null).show()
     }
 }

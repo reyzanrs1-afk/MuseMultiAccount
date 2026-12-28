@@ -9,8 +9,8 @@ android {
         applicationId = "id.muse.multiaccount"
         minSdk = 23
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 9
+        versionName = "9.0"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

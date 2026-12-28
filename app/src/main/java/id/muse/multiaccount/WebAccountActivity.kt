@@ -7,24 +7,27 @@ import android.view.Gravity
 import android.view.View
 import android.webkit.*
 import android.widget.*
-import androidx.webkit.ProxyConfig
-import androidx.webkit.ProxyController
-import androidx.webkit.WebViewFeature
-import java.util.concurrent.Executor
 
 open class WebAccountActivity(private val slot: Int) : Activity() {
     private var accountWebView: WebView? = null
     private var loadingText: TextView? = null
     private var loadingBar: ProgressBar? = null
+    private var accountRoot: LinearLayout? = null
+    private var lastUrl: String = "https://muse.ai/"
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WebView.setDataDirectorySuffix("muse_account_$slot")
+        buildAccountScreen()
+        createAndLoadWebView(lastUrl)
+    }
 
+    private fun buildAccountScreen() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.WHITE)
         }
+        accountRoot = root
 
         val bar = TextView(this).apply {
             text = "‹  KEMBALI       MUSE AI • AKUN $slot"
@@ -48,8 +51,12 @@ open class WebAccountActivity(private val slot: Int) : Activity() {
             max = 100
             progress = 0
         }
-        root.addView(loadingBar, LinearLayout.LayoutParams(-1,  dp(4)))
+        root.addView(loadingBar, LinearLayout.LayoutParams(-1, dp(4)))
+        setContentView(root)
+    }
 
+    private fun createAndLoadWebView(url: String) {
+        val root = accountRoot ?: return
         val web = WebView(this)
         accountWebView = web
         web.settings.javaScriptEnabled = true
@@ -57,40 +64,50 @@ open class WebAccountActivity(private val slot: Int) : Activity() {
         web.settings.loadsImagesAutomatically = true
         web.settings.javaScriptCanOpenWindowsAutomatically = false
         web.settings.setSupportMultipleWindows(false)
+        web.settings.databaseEnabled = true
+        CookieManager.getInstance().setAcceptCookie(true)
+        CookieManager.getInstance().setAcceptThirdPartyCookies(web, true)
 
         web.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
-                val url = request?.url ?: return true
-                // Login providers may use a separate HTTPS domain. Allow secure redirects.
-                return url.scheme != "https"
+                val target = request?.url ?: return true
+                return target.scheme != "https"
             }
 
-            override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
+            override fun onPageStarted(view: WebView?, pageUrl: String?, favicon: android.graphics.Bitmap?) {
+                if (!pageUrl.isNullOrBlank()) lastUrl = pageUrl
                 loadingText?.visibility = View.VISIBLE
                 loadingText?.text = "Sedang memuat halaman…"
                 loadingBar?.visibility = View.VISIBLE
                 loadingBar?.progress = 5
             }
 
-            override fun onPageFinished(view: WebView?, url: String?) {
+            override fun onPageFinished(view: WebView?, pageUrl: String?) {
                 loadingBar?.progress = 100
                 loadingText?.text = "Halaman selesai dimuat"
                 loadingBar?.visibility = View.GONE
-                loadingText?.postDelayed({
-                    loadingText?.visibility = View.GONE
-                }, 1800)
+                loadingText?.postDelayed({ loadingText?.visibility = View.GONE }, 1800)
             }
 
             override fun onReceivedError(
-                view: WebView?,
-                request: WebResourceRequest?,
-                error: WebResourceError?
+                view: WebView?, request: WebResourceRequest?, error: WebResourceError?
             ) {
                 if (request?.isForMainFrame == true) {
                     loadingBar?.visibility = View.GONE
                     loadingText?.visibility = View.VISIBLE
                     loadingText?.text = "Halaman gagal dimuat. Periksa internet lalu muat ulang."
                 }
+            }
+
+            override fun onRenderProcessGone(view: WebView?, detail: RenderProcessGoneDetail?): Boolean {
+                // Handle a crashed/killed WebView renderer instead of letting the account screen exit.
+                view?.let {
+                    (it.parent as? android.view.ViewGroup)?.removeView(it)
+                    it.destroy()
+                }
+                accountWebView = null
+                showRendererRecovery()
+                return true
             }
         }
 
@@ -106,31 +123,37 @@ open class WebAccountActivity(private val slot: Int) : Activity() {
         }
 
         root.addView(web, LinearLayout.LayoutParams(-1, 0, 1f))
-        setContentView(root)
-        applyProxyThenLoad(web)
+        web.loadUrl(url)
     }
 
-    private fun dp(value: Int): Int =
-        (value * resources.displayMetrics.density).toInt()
-
-    private fun applyProxyThenLoad(web: WebView) {
-        val p = getSharedPreferences("proxy", MODE_PRIVATE)
-        val host = p.getString("host", "") ?: ""
-        val port = p.getString("port", "") ?: ""
-        if (host.isNotBlank() && port.toIntOrNull() != null &&
-            WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE)
-        ) {
-            val config = ProxyConfig.Builder()
-                .addProxyRule("$host:$port")
-                .addBypassRule("localhost")
-                .build()
-            ProxyController.getInstance().setProxyOverride(config, Executor { it.run() }) {
-                web.loadUrl("https://muse.ai/")
-            }
-        } else {
-            web.loadUrl("https://muse.ai/")
+    private fun showRendererRecovery() {
+        val root = accountRoot ?: return
+        loadingBar?.visibility = View.GONE
+        loadingText?.visibility = View.GONE
+        val recovery = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(24), dp(24), dp(24), dp(24))
         }
+        recovery.addView(TextView(this).apply {
+            text = "Halaman Muse berhenti sementara. Sesi akun tidak dihapus. Coba muat ulang halaman."
+            textSize = 15f
+            gravity = Gravity.CENTER
+            setTextColor(Color.DKGRAY)
+        })
+        recovery.addView(Button(this).apply {
+            text = "MUAT ULANG"
+            setOnClickListener {
+                root.removeView(recovery)
+                loadingText?.visibility = View.VISIBLE
+                loadingText?.text = "Memulihkan halaman…"
+                createAndLoadWebView(lastUrl)
+            }
+        })
+        root.addView(recovery, LinearLayout.LayoutParams(-1, 0, 1f))
     }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     @Deprecated("Deprecated in Android")
     override fun onBackPressed() {
@@ -138,9 +161,20 @@ open class WebAccountActivity(private val slot: Int) : Activity() {
         if (web?.canGoBack() == true) web.goBack() else super.onBackPressed()
     }
 
+    override fun onPause() {
+        accountWebView?.onPause()
+        super.onPause()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        accountWebView?.onResume()
+    }
+
     override fun onDestroy() {
         accountWebView?.apply {
             stopLoading()
+            (parent as? android.view.ViewGroup)?.removeView(this)
             destroy()
         }
         accountWebView = null
