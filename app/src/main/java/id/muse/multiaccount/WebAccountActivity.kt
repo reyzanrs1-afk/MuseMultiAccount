@@ -25,7 +25,6 @@ open class WebAccountActivity(private val slot: Int) : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        WebView.setDataDirectorySuffix("muse_account_$slot")
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
