@@ -6,11 +6,13 @@ android {
     namespace = "id.muse.multiaccount"
     compileSdk = 35
     defaultConfig {
-        applicationId = "id.muse.multiaccount"
+        // Separate package so v9 can be installed alongside the existing v8
+        // without uninstalling it or overwriting its app data.
+        applicationId = "id.muse.multiaccount.v9"
         minSdk = 23
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 9
+        versionName = "1.9.0"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
