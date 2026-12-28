@@ -100,17 +100,17 @@ class MainActivity : Activity() {
             page.addView(card, cardParams)
         }
 
-        val proxy = Button(this).apply {
-            text = "PENGATURAN PROXY"
+        val connectionInfo = Button(this).apply {
+            text = "STATUS KONEKSI OTOMATIS"
             textSize = 14f
-            setOnClickListener { showProxyDialog() }
+            setOnClickListener { showConnectionInfo() }
         }
-        val proxyParams = LinearLayout.LayoutParams(-1, dp(54))
-        proxyParams.topMargin = dp(8)
-        page.addView(proxy, proxyParams)
+        val connectionParams = LinearLayout.LayoutParams(-1, dp(54))
+        connectionParams.topMargin = dp(8)
+        page.addView(connectionInfo, connectionParams)
 
         page.addView(TextView(this).apply {
-            text = "Setiap slot menyimpan sesi login secara terpisah. Login dilakukan langsung melalui situs resmi Muse AI."
+            text = "Setiap akun menyimpan sesi login dan catatan status VPN secara terpisah. Gunakan koneksi yang sesuai dengan aturan layanan Muse."
             textSize = 12f
             setTextColor(Color.LTGRAY)
             setPadding(dp(4), dp(18), dp(4), dp(4))
@@ -136,30 +136,23 @@ class MainActivity : Activity() {
             }.setNegativeButton("Batal", null).show()
     }
 
-    private fun showProxyDialog() {
-        val p = getSharedPreferences("proxy", MODE_PRIVATE)
-        val host = EditText(this).apply {
-            hint = "Host proxy (kosong = langsung)"
-            setText(p.getString("host", "") ?: "")
-        }
-        val port = EditText(this).apply {
-            hint = "Port"
-            inputType = 2
-            setText(p.getString("port", "") ?: "")
-        }
-        val box = LinearLayout(this).apply {
-            orientation = 1
-            setPadding(dp(24), dp(8), dp(24), dp(8))
-            addView(host)
-            addView(port)
-        }
-        AlertDialog.Builder(this).setTitle("Proxy HTTP/HTTPS")
-            .setMessage("Proxy diterapkan pada sesi WebView baru. Gunakan hanya server yang kamu percaya.")
-            .setView(box).setPositiveButton("Simpan") { _, _ ->
-                p.edit().putString("host", host.text.toString().trim())
-                    .putString("port", port.text.toString().trim()).apply()
-                Toast.makeText(this, "Pengaturan proxy disimpan", Toast.LENGTH_SHORT).show()
-            }.setNeutralButton("Hapus") { _, _ -> p.edit().clear().apply() }
-            .setNegativeButton("Batal", null).show()
+    private fun showConnectionInfo() {
+        val p = getSharedPreferences("connection_profiles", MODE_PRIVATE)
+        val lines = (1..5).map { slot ->
+            val key = "vpn_at_first_open_$slot"
+            val status = if (!p.contains(key)) {
+                "Belum dicatat — catatan dibuat saat akun pertama kali dibuka"
+            } else if (p.getBoolean(key, false)) {
+                "VPN aktif saat pertama kali dibuka"
+            } else {
+                "VPN tidak aktif saat pertama kali dibuka"
+            }
+            "Akun $slot: $status"
+        }.joinToString("\n\n")
+        AlertDialog.Builder(this)
+            .setTitle("Catatan koneksi per akun")
+            .setMessage(lines + "\n\nCatatan ini hanya mendeteksi status VPN aktif/tidak aktif. Aplikasi tidak dapat membaca atau mengunci negara maupun server VPN yang dipilih.")
+            .setPositiveButton("Mengerti", null)
+            .show()
     }
 }
