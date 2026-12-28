@@ -30,12 +30,6 @@ class MainActivity : Activity() {
         return capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
     }
 
-    override fun onResume() {
-        super.onResume()
-        // Rebuild the screen so the VPN indicator is refreshed whenever the app returns.
-        if (slots.isNotEmpty() && findViewById<ScrollView>(android.R.id.content) == null) return
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         renderScreen()
