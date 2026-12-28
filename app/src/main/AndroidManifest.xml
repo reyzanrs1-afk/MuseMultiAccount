@@ -1,0 +1,16 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <application android:theme="@android:style/Theme.Material.NoActionBar" android:label="Muse Multi Account" android:usesCleartextTraffic="false">
+        <activity android:name=".AccountActivity" android:exported="false" android:process=":account1"/>
+        <activity android:name=".Account2Activity" android:exported="false" android:process=":account2"/>
+        <activity android:name=".Account3Activity" android:exported="false" android:process=":account3"/>
+        <activity android:name=".Account4Activity" android:exported="false" android:process=":account4"/>
+        <activity android:name=".Account5Activity" android:exported="false" android:process=":account5"/>
+        <activity android:name=".MainActivity" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
